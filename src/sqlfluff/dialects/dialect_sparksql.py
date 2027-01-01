@@ -499,6 +499,11 @@ sparksql_dialect.replace(
         "WINDOW",
         Ref("PipeOperatorSegment"),
     ),
+    PostFunctionGrammar=Sequence(
+        Ref("WithinGroupClauseSegment", optional=True),
+        Ref("FilterClauseGrammar", optional=True),
+        Ref("OverClauseSegment", optional=True),
+    ),
     OrderByClauseTerminators=ansi_dialect.get_grammar("OrderByClauseTerminators").copy(
         insert=[Ref("PipeOperatorSegment")]
     ),
@@ -2425,6 +2430,21 @@ class SelectHintSegment(BaseSegment):
             ),
             Ref("EndHintSegment"),
         ),
+    )
+
+
+class WithinGroupClauseSegment(BaseSegment):
+    """A `WITHIN GROUP` clause for ordered-set aggregate functions.
+
+    https://spark.apache.org/docs/latest/sql-ref-functions-builtin.html#aggregate-functions
+    https://docs.databricks.com/en/sql/language-manual/functions/percentile_cont.html
+    """
+
+    type = "withingroup_clause"
+    match_grammar = Sequence(
+        "WITHIN",
+        "GROUP",
+        Bracketed(Ref("OrderByClauseSegment")),
     )
 
 
