@@ -345,6 +345,7 @@ sparksql_dialect.replace(
     FromClauseTerminatorGrammar=OneOf(
         "WHERE",
         "LIMIT",
+        Ref("OffsetClauseSegment"),
         Sequence("GROUP", "BY"),
         Sequence("ORDER", "BY"),
         Sequence("CLUSTER", "BY"),
@@ -450,6 +451,7 @@ sparksql_dialect.replace(
     ),
     WhereClauseTerminatorGrammar=OneOf(
         "LIMIT",
+        Ref("OffsetClauseSegment"),
         Sequence(
             OneOf(
                 "CLUSTER",
@@ -480,6 +482,7 @@ sparksql_dialect.replace(
             "BY",
         ),
         "LIMIT",
+        Ref("OffsetClauseSegment"),
         "HAVING",
         "WINDOW",
         Ref("PipeOperatorSegment"),
@@ -495,12 +498,16 @@ sparksql_dialect.replace(
             "BY",
         ),
         "LIMIT",
+        Ref("OffsetClauseSegment"),
         "QUALIFY",
         "WINDOW",
         Ref("PipeOperatorSegment"),
     ),
     OrderByClauseTerminators=ansi_dialect.get_grammar("OrderByClauseTerminators").copy(
-        insert=[Ref("PipeOperatorSegment")]
+        insert=[
+            Ref("OffsetClauseSegment"),
+            Ref("PipeOperatorSegment"),
+        ]
     ),
     NonWithSelectableGrammar=ansi_dialect.get_grammar("NonWithSelectableGrammar").copy(
         insert=[Ref("PipeStatementSegment")], at=0
@@ -574,6 +581,14 @@ sparksql_dialect.replace(
 )
 
 sparksql_dialect.add(
+    # The value of a `LIMIT` or `OFFSET`. Not any expression, because `OFFSET` is
+    # not reserved: `offset - 1` and `offset IN (1, 2)` start with a column.
+    LimitOffsetValueGrammar=OneOf(
+        Ref("NumericLiteralSegment"),
+        Ref("FunctionSegment"),
+        Ref("ParameterizedSegment"),
+        Ref("SparkVariableSegment"),
+    ),
     # N.B. Not a `naked_identifier` or `function_name_identifier`, because the
     # capitalisation rules would change the case of the variable name.
     InterpolatedIdentifierSegment=TypedParser(
@@ -2432,8 +2447,7 @@ class LimitClauseSegment(ansi.LimitClauseSegment):
     """A `LIMIT` clause like in `SELECT`.
 
     Enhanced from ANSI dialect.
-    :: Spark does not allow explicit or implicit
-       `OFFSET` (implicit being 1000, 20 for example)
+    :: Spark does not allow an implicit `OFFSET` (1000, 20 for example)
     :: Spark allows an `ALL` quantifier or a function
        expression as an input to `LIMIT`
     https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select-limit.html
@@ -2442,14 +2456,28 @@ class LimitClauseSegment(ansi.LimitClauseSegment):
     match_grammar = Sequence(
         "LIMIT",
         Indent,
-        OneOf(
-            Ref("NumericLiteralSegment"),
-            "ALL",
-            Ref("FunctionSegment"),
-            Ref("ParameterizedSegment"),
-            Ref("SparkVariableSegment"),
-        ),
+        OneOf("ALL", Ref("LimitOffsetValueGrammar")),
+        Sequence("OFFSET", Ref("LimitOffsetValueGrammar"), optional=True),
         Dedent,
+    )
+
+
+class OffsetClauseSegment(ansi.OffsetClauseSegment):
+    """An `OFFSET` clause without a `LIMIT`.
+
+    Unlike ANSI, Spark does not allow `ROW` or `ROWS` after the value.
+    https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select-offset.html
+    """
+
+    match_grammar = Sequence("OFFSET", Ref("LimitOffsetValueGrammar"))
+
+
+class SetExpressionSegment(ansi.SetExpressionSegment):
+    """A set expression, which can end with an `OFFSET` clause."""
+
+    match_grammar = ansi.SetExpressionSegment.match_grammar.copy(
+        insert=[Ref("OffsetClauseSegment", optional=True)],
+        before=Ref("NamedWindowSegment", optional=True),
     )
 
 
@@ -4200,6 +4228,7 @@ class PipeOperatorClauseSegment(BaseSegment):
             Ref("AliasExpressionSegment"),
             Ref("WhereClauseSegment"),
             Ref("LimitClauseSegment"),
+            Ref("OffsetClauseSegment"),
             Ref("OrderByClauseSegment"),
             Ref("AggregateClauseSegment"),
             Ref("SetOperatorClauseSegment"),
