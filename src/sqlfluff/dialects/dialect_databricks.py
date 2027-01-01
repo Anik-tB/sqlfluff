@@ -2171,21 +2171,6 @@ class AlterViewStatementSegment(sparksql.AlterViewStatementSegment):
     )
 
 
-class SetTimeZoneStatementSegment(BaseSegment):
-    """A `SET TIME ZONE` statement.
-
-    https://docs.databricks.com/sql/language-manual/sql-ref-syntax-aux-conf-mgmt-set-timezone.html
-    """
-
-    type = "set_timezone_statement"
-    match_grammar = Sequence(
-        "SET",
-        "TIME",
-        "ZONE",
-        OneOf("LOCAL", Ref("QuotedLiteralSegment"), Ref("IntervalExpressionSegment")),
-    )
-
-
 class TableClusterByClauseSegment(sparksql.TableClusterByClauseSegment):
     """A `CLUSTER BY` clause in table definitions.
 
@@ -3763,7 +3748,6 @@ class StatementSegment(sparksql.StatementSegment):
                 Ref("DropShareStatementSegment"),
                 Ref("DropVolumeStatementSegment"),
                 Ref("CreateDatabaseStatementSegment"),
-                Ref("SetTimeZoneStatementSegment"),
                 Ref("OptimizeTableStatementSegment"),
                 Ref("FsckRepairTableStatementSegment"),
                 Ref("ReorgTableStatementSegment"),

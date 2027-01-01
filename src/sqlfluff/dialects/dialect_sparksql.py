@@ -3211,6 +3211,21 @@ class SetStatementSegment(BaseSegment):
     )
 
 
+class SetTimeZoneStatementSegment(BaseSegment):
+    """A `SET TIME ZONE` statement.
+
+    https://spark.apache.org/docs/latest/sql-ref-syntax-aux-conf-mgmt-set-timezone.html
+    """
+
+    type = "set_timezone_statement"
+    match_grammar = Sequence(
+        "SET",
+        "TIME",
+        "ZONE",
+        OneOf("LOCAL", Ref("QuotedLiteralSegment"), Ref("IntervalExpressionSegment")),
+    )
+
+
 class ShowStatement(BaseSegment):
     """Common class for `SHOW` statements.
 
@@ -3279,6 +3294,7 @@ class StatementSegment(ansi.StatementSegment):
             Ref("ListJarSegment"),
             Ref("RefreshStatementSegment"),
             Ref("ResetStatementSegment"),
+            Ref("SetTimeZoneStatementSegment"),
             Ref("SetStatementSegment"),
             Ref("ShowStatement"),
             Ref("UncacheTableSegment"),
